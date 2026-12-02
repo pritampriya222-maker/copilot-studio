@@ -5,88 +5,102 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icons } from './icons';
 import { NAV_SECTIONS, resolveNav } from '../lib/nav';
+import { useSidebar } from '../lib/use-sidebar';
 
-const STORAGE_KEY = 'sidebar-collapsed';
-
+/**
+ * Navigation drawer. Sits below the top bar and is toggled by the top bar's menu button.
+ * Sections with several pages expand in place; the active section opens automatically.
+ */
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
-  const activeSectionId = resolveNav(pathname)?.section.id;
-  const [collapsed, setCollapsed] = useState(false);
+  const resolved = resolveNav(pathname);
+  const { open, close, closeIfNarrow } = useSidebar();
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
-  // Restore the persisted preference after mount (storage can be unavailable).
+  // Keep the section that contains the current page open.
   useEffect(() => {
-    try {
-      if (localStorage.getItem(STORAGE_KEY) === '1') setCollapsed(true);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.sidebar = collapsed ? 'collapsed' : 'expanded';
-    try {
-      localStorage.setItem(STORAGE_KEY, collapsed ? '1' : '0');
-    } catch {
-      /* ignore */
-    }
-  }, [collapsed]);
+    if (resolved) setExpanded((e) => (e[resolved.section.id] ? e : { ...e, [resolved.section.id]: true }));
+  }, [resolved]);
 
   return (
-    <aside className="app-sidebar" aria-label="Primary navigation">
-      <div className="sidebar-brand">
-        <div className="sidebar-brand-mark">AG</div>
-        <div className="sidebar-label">
-          <div className="sidebar-brand-title">Agent Governance</div>
-          <div className="sidebar-brand-sub">Contoso Enterprise</div>
-        </div>
-      </div>
-
-      <nav className="nav-scroll">
-        <div className="nav-list">
+    <>
+      <div className="sidebar-scrim" onClick={close} aria-hidden />
+      <aside id="app-drawer" className="app-sidebar" aria-label="Primary navigation" aria-hidden={!open}>
+        <nav className="nav-scroll">
           {NAV_SECTIONS.map((section) => {
             const Icon = Icons[section.icon];
-            const isActive = section.id === activeSectionId;
+            const sectionActive = resolved?.section.id === section.id;
+            const multi = section.pages.length > 1;
+            const isOpen = !!expanded[section.id];
+
+            if (!multi) {
+              const page = section.pages[0];
+              return (
+                <Link
+                  key={section.id}
+                  href={page.href}
+                  className={`nav-row${sectionActive ? ' nav-row-active' : ''}`}
+                  aria-current={sectionActive ? 'page' : undefined}
+                  onClick={closeIfNarrow}
+                  tabIndex={open ? 0 : -1}
+                >
+                  <span className="nav-row-icon"><Icon size={18} /></span>
+                  <span className="nav-row-label">{section.label}</span>
+                </Link>
+              );
+            }
+
             return (
-              <Link
-                key={section.id}
-                href={section.pages[0].href}
-                className={`nav-link${isActive ? ' nav-link-active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-                title={collapsed ? section.label : undefined}
-              >
-                <span className="nav-link-icon">
-                  <Icon size={16} />
-                </span>
-                <span className="sidebar-label">{section.label}</span>
-                {section.pages.length > 1 && <span className="nav-link-badge sidebar-label">{section.pages.length}</span>}
-              </Link>
+              <div key={section.id} className="nav-group">
+                <button
+                  type="button"
+                  className={`nav-row${sectionActive && !isOpen ? ' nav-row-active' : ''}`}
+                  aria-expanded={isOpen}
+                  aria-controls={`nav-sub-${section.id}`}
+                  onClick={() => setExpanded((e) => ({ ...e, [section.id]: !isOpen }))}
+                  tabIndex={open ? 0 : -1}
+                >
+                  <span className="nav-row-icon"><Icon size={18} /></span>
+                  <span className="nav-row-label">{section.label}</span>
+                  <span className={`nav-row-chevron${isOpen ? ' nav-row-chevron-open' : ''}`} aria-hidden>
+                    <Icons.ChevronDown size={14} />
+                  </span>
+                </button>
+                {isOpen && (
+                  <div id={`nav-sub-${section.id}`} className="nav-sub">
+                    {section.pages.map((page) => {
+                      const active = resolved?.page.href === page.href;
+                      return (
+                        <Link
+                          key={page.href}
+                          href={page.href}
+                          className={`nav-sub-link${active ? ' nav-sub-link-active' : ''}`}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={closeIfNarrow}
+                          tabIndex={open ? 0 : -1}
+                        >
+                          {page.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
-        </div>
-      </nav>
+        </nav>
 
-      <div className="sidebar-footer">
-        <div className="sidebar-status-row" title="Sync engine healthy">
-          <span className="pulse-dot" style={{ '--tile-accent': 'var(--color-success)' } as React.CSSProperties} />
-          <span className="sidebar-label">Sync engine: healthy</span>
+        <div className="sidebar-footer">
+          <div className="sidebar-status-row">
+            <span className="pulse-dot" style={{ '--tile-accent': 'var(--color-success)' } as React.CSSProperties} />
+            <span>Sync engine: healthy</span>
+          </div>
+          <div className="sidebar-status-row">
+            <Icons.Cpu size={12} />
+            <span>Mode: mock simulator</span>
+          </div>
         </div>
-        <div className="sidebar-status-row" title="Mock simulator mode">
-          <Icons.Cpu size={12} />
-          <span className="sidebar-label">Mode: mock simulator</span>
-        </div>
-        <button
-          type="button"
-          className="sidebar-toggle"
-          onClick={() => setCollapsed((c) => !c)}
-          aria-pressed={collapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <span style={{ display: 'inline-flex', transform: collapsed ? 'none' : 'rotate(180deg)' }}>
-            <Icons.ChevronRight size={14} />
-          </span>
-          <span className="sidebar-label">Collapse</span>
-        </button>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 };

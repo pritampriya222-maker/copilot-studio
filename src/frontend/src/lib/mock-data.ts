@@ -653,6 +653,60 @@ export const mockConversations: Conversation[] = [
   },
 ];
 
+// Seed rule: every agent has at least 3 conversations. These are appended (not inserted)
+// so existing index-based references such as mockConversations[3] stay valid.
+function supplementalConversation(
+  n: number,
+  agentIdx: number,
+  userIdx: number,
+  slug: string,
+  channel: string,
+  start: string,
+  minutes: number,
+  extra: Partial<Conversation> = {}
+): Conversation {
+  const agent = mockAgents[agentIdx];
+  const user = mockUsers[userIdx];
+  const startMs = new Date(start).getTime();
+  const endIso = new Date(startMs + minutes * 60000).toISOString();
+  return {
+    id: `c1000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+    agentId: agent.id,
+    agentName: agent.displayName,
+    userId: user.id,
+    userPrincipalName: user.userPrincipalName,
+    userDisplayName: user.displayName,
+    externalSessionId: `directline-conv-${7000000 + n}-${slug}`,
+    correlationId: `corr-turn-${505050 + n}-${slug}`,
+    channel,
+    startedAtUtc: start,
+    endedAtUtc: endIso,
+    sourceTimestampUtc: endIso,
+    ingestedAtUtc: new Date(startMs + (minutes + 4) * 60000).toISOString(),
+    durationMs: minutes * 60000,
+    messageCount: 4,
+    status: 'Completed',
+    outcome: 'Resolved',
+    sentimentScore: 0.7,
+    userSatisfactionRating: 4,
+    hasPiiDetected: false,
+    isTranscriptAccessAllowed: true,
+    isAuditLogged: false,
+    ...extra,
+  } as Conversation;
+}
+
+mockConversations.push(
+  supplementalConversation(11, 0, 2, 'fin', 'Teams', '2026-09-03T10:05:00Z', 4),
+  supplementalConversation(12, 4, 1, 'devops', 'Teams', '2026-09-04T13:20:00Z', 7, { userSatisfactionRating: 5 }),
+  supplementalConversation(13, 1, 3, 'hr', 'WebChat', '2026-09-04T09:10:00Z', 5, { userSatisfactionRating: 5, sentimentScore: 0.9 }),
+  supplementalConversation(14, 1, 4, 'hr', 'Teams', '2026-09-02T15:45:00Z', 3),
+  supplementalConversation(15, 3, 3, 'legal', 'Teams', '2026-09-04T11:30:00Z', 8, { hasPiiDetected: true }),
+  supplementalConversation(16, 3, 0, 'legal', 'DirectLine', '2026-09-03T14:00:00Z', 6, { status: 'Abandoned', outcome: 'Abandoned', sentimentScore: 0.1, userSatisfactionRating: 3 }),
+  supplementalConversation(17, 5, 3, 'kyc', 'Teams', '2026-09-05T05:25:00Z', 9, { hasPiiDetected: true, sentimentScore: 0.55 }),
+  supplementalConversation(18, 5, 2, 'kyc', 'WebChat', '2026-09-03T08:40:00Z', 5, { status: 'ErrorTerminated', outcome: 'Failed', sentimentScore: -0.3, userSatisfactionRating: 2 })
+);
+
 export const mockTranscript: Transcript = {
   id: 'tr-001',
   conversationId: mockConversations[0].id,

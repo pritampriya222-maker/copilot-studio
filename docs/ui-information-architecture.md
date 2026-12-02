@@ -13,8 +13,9 @@ Navigation is defined once in `src/frontend/src/lib/nav.ts` and drives three sur
 | Directory | Overview (`/directory`), Users (`/users`), Groups (`/groups`) |
 | Settings | Administration (`/admin`), Integrations (`/admin/integrations`), Connectors & Sync (`/settings/connectors`) |
 
-- **Sidebar:** one entry per section (the number badge is the page count), collapsible to an icon rail; the preference persists in `localStorage`.
-- **Section tabs:** `SectionTabs` renders the sibling pages of the current section above the page content.
+- **Shell (cloud-console pattern):** a full-width top bar (menu button, brand, tenant chip, search, persona) sits above a navigation drawer. The menu button opens and closes the drawer. On wide screens the drawer pushes the content and closing it gives the content the full width; below 1100px it overlays the content with a scrim and starts closed. The wide-screen preference persists in `localStorage` (`lib/use-sidebar.ts`).
+- **Navigation drawer:** single-page sections are plain links; multi-page sections expand in place and the section containing the current page opens automatically. There are no separate section tabs, because the expanded drawer already lists sibling pages.
+- **Colour scheme:** dark only. All colours come from tokens in `styles/design-tokens.css` (neutral graphite surfaces, soft blue primary, desaturated status colours). Pages must use tokens, never hardcoded light colours.
 - **Command palette:** Ctrl/Cmd+K, or `/` outside a field, opens a keyboard-driven palette (arrows, Enter, Esc) that searches every page and the agent inventory, with a fallback to the agent search page.
 - **Filters in the URL:** the time range on Usage Analytics and Telemetry & Health is mirrored to `?range=` (`useUrlParam`), so it survives reloads and can be shared. A single global filter bar is deferred until the backend accepts one filter contract across pages (the two pages currently offer different range sets).
 

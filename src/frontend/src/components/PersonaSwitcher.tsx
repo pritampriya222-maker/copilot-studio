@@ -70,7 +70,7 @@ export const PersonaSwitcher: React.FC = () => {
             height: 28,
             borderRadius: '50%',
             backgroundColor: 'var(--color-primary)',
-            color: '#fff',
+            color: 'var(--color-text-inverse)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

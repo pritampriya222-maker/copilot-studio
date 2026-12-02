@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime, timezone, timedelta
 from sqlalchemy.orm import Session
@@ -399,6 +400,40 @@ def seed_database(db: Session):
         ),
     ]
 
+    # Governance rule: every agent must have at least 3 conversations in the seed data.
+    def _conv(n, agent, user, slug, chan, ago, q, a, tool, model, tool_ms=300, lat=420,
+              status=None, outcome=None, sent=0.85, sat=4, cls="Internal", pii=False):
+        status = status or ConversationStatus.Completed.value
+        outcome = outcome or ConversationOutcome.Resolved.value
+        cid = f"c1000000-0000-0000-0000-{n:012d}"
+        tools = json.dumps([{"toolName": tool, "executionTimeMs": tool_ms, "isSuccess": status != ConversationStatus.ErrorTerminated.value,
+                             "requestPayloadSummary": "query", "responsePayloadSummary": "ok"}])
+        transcript = json.dumps([{"speaker": "User", "text": q}, {"speaker": "Agent", "text": a}])
+        return (
+            cid, agent.id, user.id, f"conv-{slug}-{n:06d}", f"corr-{slug}-{n:06d}", chan,
+            now - ago, now - ago + timedelta(minutes=6), 360000, 2,
+            status, outcome, sent, sat, pii,
+            [(SenderType.User.value, q, None, None, None), (SenderType.Agent.value, a, lat, model, tools)],
+            transcript, cls, pii, 1 if pii else 0,
+        )
+
+    extra_convs += [
+        _conv(13, ag1, u7, "it", "Teams", timedelta(days=1, hours=2), "My laptop is not connecting to the corporate Wi-Fi after the update.", "Forget the Contoso-Corp network, rejoin it, and re-enroll the device certificate from the Self-Service Portal. I have opened ticket INC-48213 in case it persists.", "ServiceNow Ticket API", "gpt-4o", sat=5),
+        _conv(14, ag2, u6, "fin", "Teams", timedelta(days=1, hours=5), "What is the approval limit for a PO without a second approver?", "Purchase orders up to 5,000 USD need a single approver; above that the Finance-Approvers group must co-approve.", "SAP Customer Lookup Flow", "gpt-4o-mini", tool_ms=5000, lat=5100,
+              status=ConversationStatus.ErrorTerminated.value, outcome=ConversationOutcome.Failed.value, sent=0.35, sat=2),
+        _conv(15, ag3, u5, "hr", "WebChat", timedelta(days=3, hours=1), "How do I enroll in the 401k matching program?", "Open Workday, go to Benefits, then Retirement Savings. Contoso matches 100% of contributions up to 4% of salary.", "HR Workday Connector", "gpt-4o", sat=5),
+        _conv(16, ag4, u4, "leg", "Teams", timedelta(hours=9), "Flag unusual indemnification clauses in the Fabrikam master services agreement.", "Section 12.3 caps indemnification at 12 months of fees but excludes third-party IP claims. I recommend legal review before signature.", "Contract Repository API", "gpt-4o", tool_ms=620, lat=980, cls="Confidential", sent=0.9, sat=5),
+        _conv(17, ag4, u3, "leg", "DirectLine", timedelta(days=2, hours=4), "Does our standard NDA cover affiliates of the counterparty?", "The standard mutual NDA (v4.2) covers named affiliates only. Add an affiliates schedule if the counterparty needs wider coverage.", "Contract Repository API", "gpt-4o-mini", tool_ms=410, lat=640, cls="Confidential"),
+        _conv(18, ag4, u4, "leg", "Teams", timedelta(days=4, hours=2), "Summarize renewal dates for contracts expiring this quarter.", "Seven contracts expire this quarter. The earliest is the Northwind licensing agreement on the 14th, with a 60-day notice window already open.", "Contract Repository API", "gpt-4o", tool_ms=530, lat=870, cls="Confidential",
+              status=ConversationStatus.Abandoned.value, outcome=ConversationOutcome.Abandoned.value, sent=0.5, sat=3),
+        _conv(19, ag5, u1, "sec", "Teams", timedelta(days=1, hours=8), "List high-severity Sentinel incidents opened in the last 24 hours.", "Three high-severity incidents are open: a suspicious sign-in burst, an impossible-travel alert, and a mailbox rule change. All are assigned.", "Microsoft Sentinel API", "gpt-4o", tool_ms=480, lat=700, cls="Restricted", sent=0.88, sat=5),
+        _conv(20, ag6, u2, "eng", "Teams", timedelta(days=1, hours=11), "Which services are blocked from the next release train?", "Two services are blocked: billing-api has a failing integration suite and notifications is waiting on a security review.", "GitHub Actions Connector", "gpt-4o-mini", tool_ms=350, lat=520, sat=4),
+        _conv(21, ag7, u3, "sal", "DirectLine", timedelta(days=2, hours=6), "What discount band needs VP approval for an enterprise renewal?", "Discounts above 18% on enterprise renewals require VP Sales approval. Between 10% and 18% needs a regional director.", "Dynamics 365 CPQ Connector", "gpt-4o", tool_ms=430, lat=610, sat=4),
+        _conv(22, ag7, u7, "sal", "Teams", timedelta(days=5, hours=3), "Generate a quote summary for the Contoso Retail expansion deal.", "Quote Q-20931 totals 214,500 USD over 36 months with 12% blended discount and standard payment terms.", "Dynamics 365 CPQ Connector", "gpt-4o", tool_ms=470, lat=790, sat=5),
+        _conv(23, ag8, u7, "trv", "WebChat", timedelta(days=1, hours=4), "Is a hotel stay over 300 USD per night reimbursable?", "Nightly rates above 250 USD in tier-1 cities need pre-approval from your manager. Submit the approval with the expense report.", "Concur Expense API", "gpt-4o-mini", tool_ms=280, lat=450, sat=4),
+        _conv(24, ag8, u6, "trv", "Teams", timedelta(days=3, hours=7), "Can I book a business-class flight for a 7-hour trip?", "Business class is permitted for single flights over 6 hours with director approval. I have started the approval request for you.", "Concur Expense API", "gpt-4o", tool_ms=320, lat=500, sat=5),
+    ]
+
     for (cid, aid, uid, ext_id, corr_id, chan, started, ended, dur, msg_cnt, st, out, sent, sat, pii, msgs, tr_json, cls, tr_pii, tr_pii_cnt) in extra_convs:
         db.add(ConversationModel(
             id=cid, agent_id=aid, user_id=uid, external_identifier=ext_id, correlation_id=corr_id,
@@ -426,6 +461,9 @@ def seed_database(db: Session):
     # Chat Messages
     db.add(ChatMessageModel(id=str(uuid.uuid4()), conversation_id=c1.id, sender_type=SenderType.User.value, timestamp_utc=now - timedelta(hours=3), content_snippet="How do I reset my VPN password?"))
     db.add(ChatMessageModel(id=str(uuid.uuid4()), conversation_id=c1.id, sender_type=SenderType.Agent.value, timestamp_utc=now - timedelta(hours=3, minutes=-1), content_snippet="You can reset your VPN password at https://passwordreset.contoso.com or via Self-Service Portal."))
+
+    db.add(ChatMessageModel(id=str(uuid.uuid4()), conversation_id=c2.id, sender_type=SenderType.User.value, timestamp_utc=now - timedelta(hours=1), content_snippet="Please check invoice for SSN [REDACTED_SSN] and CC [REDACTED_CREDIT_CARD]."))
+    db.add(ChatMessageModel(id=str(uuid.uuid4()), conversation_id=c2.id, sender_type=SenderType.Agent.value, timestamp_utc=now - timedelta(minutes=59), content_snippet="I have located purchase order PO-9921."))
 
     # Transcripts
     t1 = TranscriptModel(

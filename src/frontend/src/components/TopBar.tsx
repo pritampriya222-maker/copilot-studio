@@ -1,38 +1,43 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { PersonaSwitcher } from './PersonaSwitcher';
 import { CommandPalette } from './CommandPalette';
+import { useSidebar } from '../lib/use-sidebar';
 
-interface TopBarProps {
-  title?: string;
-  breadcrumbs?: React.ReactNode;
-}
+export const TopBar: React.FC = () => {
+  const { open, toggle } = useSidebar();
 
-export const TopBar: React.FC<TopBarProps> = ({ title, breadcrumbs }) => {
   return (
     <header className="app-header">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flex: 1, minWidth: 0 }}>
-        {breadcrumbs ? (
-          breadcrumbs
-        ) : (
-          <>
-            <h1 style={{ fontSize: 'var(--font-size-md)', fontWeight: 700, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {title || 'Enterprise Agent Governance & Observability'}
-            </h1>
-            <span className="badge badge-info" style={{ fontSize: '11px', whiteSpace: 'nowrap' }}>
-              Contoso Production • Single-Tenant Entra ID
-            </span>
-          </>
-        )}
-      </div>
+      <button
+        type="button"
+        className="menu-button"
+        onClick={toggle}
+        aria-label="Main menu"
+        aria-expanded={open}
+        aria-controls="app-drawer"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
+      <Link href="/dashboard" className="header-brand">
+        <span className="sidebar-brand-mark">AG</span>
+        <span className="header-brand-text">Agent Governance</span>
+      </Link>
+
+      <span className="header-tenant" title="Single-tenant Entra ID">
+        Contoso Production
+      </span>
+
+      <div className="header-search">
         <CommandPalette />
-
-        {/* Persona Switcher */}
-        <PersonaSwitcher />
       </div>
+
+      <PersonaSwitcher />
     </header>
   );
 };
