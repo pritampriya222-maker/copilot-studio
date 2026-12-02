@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { PersonaSwitcher } from './PersonaSwitcher';
 import { CommandPalette } from './CommandPalette';
+import { LogoMark } from './LogoMark';
 import { useSidebar } from '../lib/use-sidebar';
 
 export const TopBar: React.FC = () => {
@@ -25,7 +26,7 @@ export const TopBar: React.FC = () => {
       </button>
 
       <Link href="/dashboard" className="header-brand">
-        <span className="sidebar-brand-mark">AG</span>
+        <LogoMark />
         <span className="header-brand-text">Agent Governance</span>
       </Link>
 

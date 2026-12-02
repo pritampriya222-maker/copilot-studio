@@ -857,21 +857,6 @@ body {
   flex-shrink: 0;
 }
 
-.sidebar-brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  background: var(--gradient-copilot);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-inverse);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
-}
-
 .sidebar-brand-title {
   font-size: var(--font-size-sm);
   font-weight: 700;

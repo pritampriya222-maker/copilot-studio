@@ -505,7 +505,7 @@ def seed_database(db: Session):
             id=str(uuid.uuid4()), agent_id=aid, user_id=uid, conversation_id=cid, timestamp_utc=ts,
             correlation_id=corr, event_type=etype, severity=sev, duration_ms=dur, status=st, source=src,
             model_name=mname, prompt_tokens=pt, completion_tokens=ct, total_tokens=tt,
-            tool_name=tname, tool_type=tt, error_code=ecode, error_message=emsg
+            tool_name=tname, tool_type=ttype, error_code=ecode, error_message=emsg
         ))
 
     db.add(ErrorEventModel(id=str(uuid.uuid4()), agent_id=ag2.id, conversation_id=c2.id, external_identifier="err-99120", trace_id="trace-fin-001", error_code="SAP_CONNECTOR_TIMEOUT", message="SAP API endpoint failed to respond within 5000ms threshold.", component="PowerAutomateConnector", is_resolved=False))
@@ -523,5 +523,21 @@ def seed_database(db: Session):
     db.add(s_entra)
     db.add(s_copilot)
     db.add(s_insights)
+
+    # Deterministic sync history (drives provider latency, record counts and success rate).
+    for src, spec in [
+        (s_entra, [(180, 41, 40, 120, 6), (120, 38, 37, 118, 4), (60, 36, 36, 118, 2)]),
+        (s_copilot, [(90, 22, 24, 60, 3), (60, 18, 19, 58, 2), (30, 14, 15, 58, 1)]),
+        (s_insights, [(20, 9, 9, 4000, 120), (10, 8, 8, 3900, 90), (5, 7, 7, 3900, 80)]),
+    ]:
+        for minutes_ago, secs, _unused, processed, updated in spec:
+            started = now - timedelta(minutes=minutes_ago)
+            db.add(SyncJobModel(
+                id=str(uuid.uuid4()), integration_source_id=src.id, job_type="IncrementalSync",
+                started_at_utc=started, completed_at_utc=started + timedelta(seconds=secs),
+                status=JobStatusType.Completed.value, items_processed=processed,
+                items_created=max(0, processed // 20), items_updated=updated,
+                items_unchanged=max(0, processed - processed // 20 - updated),
+            ))
 
     db.commit()

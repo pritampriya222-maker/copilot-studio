@@ -11,6 +11,7 @@ import { DonutChart } from '../../components/TelemetryCharts';
 import { ActivityFailureChart } from '../../components/charts/ActivityFailureChart';
 import { chartTheme } from '../../components/charts/chart-theme';
 import { apiClient } from '../../lib/api-client';
+import { formatUsd } from '../../lib/format';
 import { useUrlParam } from '../../lib/use-url-param';
 import { AnalyticsOverview } from '../../types';
 import styles from './analytics.module.css';
@@ -211,7 +212,7 @@ export default function AnalyticsPage() {
                 <StatTile
                   label="Total Tokens"
                   value={(((data.totalTokensUsed ?? 0) / 1000).toFixed(1)) + 'k'}
-                  subtext={`Est. Spend: $${(data.estimatedSpendUsd ?? 0).toFixed(2)}`}
+                  subtext={`Est. Spend: ${formatUsd(data.estimatedSpendUsd)}`}
                   icon={<Icons.Cpu size={16} />}
                   accent="var(--accent-violet)"
                 />
@@ -565,7 +566,7 @@ export default function AnalyticsPage() {
                 />
                 <StatTile
                   label="Estimated Model Spend"
-                  value={`$${(modelAnalytics?.totalEstimatedCostUsd ?? 0).toFixed(2)}`}
+                  value={formatUsd(modelAnalytics?.totalEstimatedCostUsd)}
                   subtext="Azure OpenAI allocation estimate"
                   icon={<Icons.Info size={16} />}
                   accent="var(--accent-amber)"
