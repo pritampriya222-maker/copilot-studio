@@ -59,7 +59,9 @@ import {
   mockAnalyticsOverview,
 } from './mock-data';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5150/api';
+// Same-origin by default: next.config.ts rewrites /api/* to the backend, so the site also works
+// when opened from another device (where "localhost" would be that device itself).
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 // Current simulated user persona state (saved in localStorage if in browser)
 let activeUser: User = mockUsers[0]; // Sarah Connor (GlobalAdmin) by default
