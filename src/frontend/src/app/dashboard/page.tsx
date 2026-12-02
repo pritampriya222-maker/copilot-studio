@@ -8,10 +8,13 @@ import { ActivityFailureChart } from '../../components/charts/ActivityFailureCha
 import { chartTheme } from '../../components/charts/chart-theme';
 import { Icons } from '../../components/icons';
 import { apiClient } from '../../lib/api-client';
+import { formatLag, formatTokens, formatUsd } from '../../lib/format';
 import { THRESHOLDS, formatDelta, periodDelta, statusFor, type Delta } from '../../lib/metrics';
 import { Agent, EcosystemKpiSummary, ErrorEvent, AuditEvent, AnalyticsOverview } from '../../types';
 
 type Range = 7 | 14 | 30;
+
+const conversationsOf = (a: Agent) => a.totalConversationsCount ?? a.totalConversations ?? 0;
 
 const STATUS_LABEL = { ok: 'Healthy', watch: 'Watch', breach: 'Breach', neutral: '' } as const;
 
@@ -84,7 +87,7 @@ export default function DashboardPage() {
   }, [activity, errorsSeries, range]);
 
   const topAgents = useMemo(
-    () => [...agents].sort((a, b) => (b.totalConversations || 0) - (a.totalConversations || 0)).slice(0, 7),
+    () => [...agents].sort((a, b) => conversationsOf(b) - conversationsOf(a)).slice(0, 7),
     [agents]
   );
 
@@ -107,8 +110,11 @@ export default function DashboardPage() {
     if (unhealthy) items.push({ key: 'health', count: unhealthy, label: 'Agents degraded or critical', href: '/diagnostics' });
     if (statusFor(kpis.errorRatePercentage, THRESHOLDS.errorRatePct) !== 'ok')
       items.push({ key: 'errors', count: kpis.errorRatePercentage, label: '% failure rate above threshold', href: '/diagnostics' });
-    if (kpis.dataFreshnessLagSeconds > 300)
-      items.push({ key: 'fresh', count: Math.round(kpis.dataFreshnessLagSeconds / 60), label: 'min data lag, check connectors', href: '/settings/connectors' });
+    const lag = kpis.dataFreshnessLagSeconds;
+    if (lag == null)
+      items.push({ key: 'fresh', count: 0, label: 'No successful sync yet, check connectors', href: '/settings/connectors' });
+    else if (lag > 900)
+      items.push({ key: 'fresh', count: Math.round(lag / 60), label: 'min since last sync, check connectors', href: '/settings/connectors' });
     return items;
   }, [kpis, agents]);
 
@@ -154,7 +160,7 @@ export default function DashboardPage() {
       <PageHeader
         eyebrow="Overview"
         title="Agent Ecosystem"
-        description={`Data refreshed ${kpis.dataFreshnessLagSeconds}s ago · ${kpis.publishedAgents} of ${kpis.totalAgents} agents published`}
+        description={`Last synced ${formatLag(kpis.dataFreshnessLagSeconds)} · ${kpis.publishedAgents} of ${kpis.totalAgents} agents published`}
       >
         <Link href="/settings/connectors" className="btn btn-secondary btn-sm">
           Sync &amp; connectors
@@ -223,8 +229,8 @@ export default function DashboardPage() {
           <KpiCard label="Active shares" value={String(kpis.activeSharesCount)} subtext="users, groups, depts" href="/access" />
           <KpiCard
             label="Est. AI spend (24h)"
-            value={`$${kpis.estimatedSpendUsd.toFixed(2)}`}
-            subtext={`${(kpis.totalTokens24h / 1_000_000).toFixed(2)}M tokens`}
+            value={formatUsd(kpis.estimatedSpendUsd)}
+            subtext={`${formatTokens(kpis.totalTokens24h)} tokens`}
             href="/analytics"
           />
         </div>
@@ -281,7 +287,7 @@ export default function DashboardPage() {
                       <tr key={a.id}>
                         <td><Link href={`/agents/${a.id}`}>{a.displayName}</Link></td>
                         <td className="muted">{a.departmentCode || a.createdByUser?.department?.code || '·'}</td>
-                        <td className="num">{(a.totalConversations || 0).toLocaleString()}</td>
+                        <td className="num">{conversationsOf(a).toLocaleString()}</td>
                         <td className="num" style={{ color: st === 'breach' ? 'var(--color-danger)' : st === 'watch' ? 'var(--color-warning)' : undefined }}>
                           {rate == null ? '·' : `${rate.toFixed(1)}%`}
                         </td>
@@ -334,7 +340,7 @@ export default function DashboardPage() {
                       <div className="flex-between">
                         <span className="feed-title">{err.errorCode}</span>
                         <span className="feed-meta" style={{ margin: 0 }}>
-                          {new Date(err.sourceTimestampUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(err.timestampUtc ?? err.sourceTimestampUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                       <div className="feed-desc truncate">{err.message}</div>

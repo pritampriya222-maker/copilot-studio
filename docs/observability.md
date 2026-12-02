@@ -205,3 +205,26 @@ The executive dashboard (`/dashboard`) renders each hero KPI with a value, a **p
 - `StatTile` and `KpiCard` share the same flat style. Use `KpiCard` where a trend, threshold status or link is available.
 - **No invented values.** Pages must show an empty state or "·" when data is missing, never a plausible fallback number or series.
 - Unordered categories use `chartTheme.categorical` (colour-blind-safe), not index-based accent colours.
+
+---
+
+## 5. Metric Definitions (Backend)
+
+Every figure returned by `/api/analytics/*`, `/api/observability/kpis` and `/api/integrations/health` is computed from stored data. No endpoint returns a literal. Shared helpers live in `app/application/metrics.py`.
+
+| Metric | Definition |
+| :--- | :--- |
+| **Failure rate** | Share of conversations whose status is `ErrorTerminated` or whose outcome is `Failed`, over the selected window. Success rate is `100 - failure rate`. |
+| **Latency (avg, P95)** | Over agent chat messages that carry `latency_ms`. P95 uses nearest-rank. `0` when there is no sample. |
+| **Sessions / users / messages** | Conversations started in the window, distinct `user_id`s, and the sum of `message_count`. |
+| **Tokens** | Sum of `prompt_tokens + completion_tokens` on agent messages that invoked a model. |
+| **Estimated spend** | Tokens priced with `MODEL_PRICE_PER_1K` (documented list-price estimates, not billing data). Unknown models use `DEFAULT_PRICE_PER_1K`. |
+| **Activity series** | One bucket per UTC day (14 to 90 days) from conversation start times. Days with no activity are zero. |
+| **Tool metrics** | From telemetry events that name a tool: invocation count, failures (`Failed`/`Error`), mean and P95 duration. |
+| **Per-agent counts and health** | Conversations, distinct users and messages per agent; failure rate over that agent's conversations (`Healthy` up to 2%, `Degraded` up to 5%, otherwise `Critical`). |
+| **Data freshness** | Seconds since the most recent successful sync of any enabled integration source; `null` when nothing has synced. |
+| **Provider latency** | Mean duration of a provider's completed sync jobs; `null` when it has none. Provider success rate is completed over completed plus failed sync jobs. |
+
+Windows: `1h`, `24h`, `7d`, `30d`, `90d`; `all` and `custom` apply no cutoff. The dashboard KPI tiles use `24h`.
+
+Sparse data is shown as such: period-over-period deltas are omitted when there is no prior window to compare against, and "·" is rendered where a value is unknown.

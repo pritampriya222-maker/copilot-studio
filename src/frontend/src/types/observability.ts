@@ -342,6 +342,8 @@ export interface ErrorEvent {
   component: string;
   stackTrace?: string;
   sourceTimestampUtc: string;
+  /** The API returns this name; sourceTimestampUtc is used by the mock data. */
+  timestampUtc?: string;
   ingestedAtUtc: string;
   isResolved: boolean;
 }
@@ -369,5 +371,6 @@ export interface EcosystemKpiSummary {
   activeSharesCount: number;
   totalTokens24h: number;
   estimatedSpendUsd: number;
-  dataFreshnessLagSeconds: number;
+  /** Seconds since the most recent successful sync; null when nothing has synced yet. */
+  dataFreshnessLagSeconds: number | null;
 }

@@ -8,7 +8,8 @@ export interface ProviderMetadata {
   requiredPermissions: string;
   refreshModel: string;
   lastSyncTimeUtc: string | null;
-  latencyMs: number;
+  /** Mean completed sync-job duration in ms; null when no sync has completed. */
+  latencyMs: number | null;
   externalRecordsCount: number;
   lastErrorMessage?: string | null;
 }
@@ -18,9 +19,9 @@ export interface EcosystemIntegrationHealth {
   providerMode: 'mock' | 'live' | string;
   connectedProvidersCount: number;
   totalProvidersCount: number;
-  syncSuccessRatePercent: number;
-  averageLatencyMs: number;
-  dataFreshnessLagSeconds: number;
+  syncSuccessRatePercent: number | null;
+  averageLatencyMs: number | null;
+  dataFreshnessLagSeconds: number | null;
   evaluatedAtUtc: string;
   providers: ProviderMetadata[];
 }

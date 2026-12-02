@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PageHeader } from '../../../components/PageHeader';
 import { StatTile } from '../../../components/StatTile';
 import { RadialGauge, HorizontalBarGauge } from '../../../components/TelemetryCharts';
+import { formatLag, formatMs } from '../../../lib/format';
 import {
   apiClient,
   getActivePlatformRole,
@@ -245,11 +246,12 @@ export default function IntegrationsPage() {
   const inspectingDetail = inspectingKey ? ADAPTER_DETAILS[inspectingKey] : null;
   const inspectingProvider = inspectingKey ? providers.find((p) => p.providerKey === inspectingKey) : null;
 
-  const providersByLatency = [...providers].sort((a, b) => b.latencyMs - a.latencyMs);
+  const providersByLatency = [...providers].sort((a, b) => (b.latencyMs ?? 0) - (a.latencyMs ?? 0));
   const providersByRecords = [...providers].sort((a, b) => b.externalRecordsCount - a.externalRecordsCount);
-  const maxLatency = Math.max(...providers.map((p) => p.latencyMs), 1);
+  const maxLatency = Math.max(...providers.map((p) => p.latencyMs ?? 0), 1);
   const maxRecords = Math.max(...providers.map((p) => p.externalRecordsCount), 1);
-  const syncSuccessRate = health?.syncSuccessRatePercent ?? 100;
+  const syncSuccessRate = health?.syncSuccessRatePercent ?? null;
+  const syncSuccessText = syncSuccessRate == null ? '·' : `${syncSuccessRate}%`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
@@ -312,7 +314,7 @@ export default function IntegrationsPage() {
             fontWeight: 600,
           }}
         >
-          Integration Status & Adapters (8 Connected)
+          Integration Status & Adapters ({health?.connectedProvidersCount ?? providers.length} Connected)
         </div>
       </div>
 
@@ -350,36 +352,36 @@ export default function IntegrationsPage() {
       <div className="stat-grid stagger">
         <StatTile
           label="Ecosystem Health"
-          value={health?.overallStatus || 'Healthy'}
-          subtext="All 8 Adapters Operational"
+          value={health?.overallStatus ?? '·'}
+          subtext={health ? (health.connectedProvidersCount === health.totalProvidersCount ? `All ${health.totalProvidersCount} adapters operational` : `${health.connectedProvidersCount} of ${health.totalProvidersCount} adapters operational`) : undefined}
           icon={<Icons.Check size={16} />}
           accent="var(--accent-emerald)"
         />
         <StatTile
           label="Connected Adapters"
-          value={`${health?.connectedProvidersCount || 8} / ${health?.totalProvidersCount || 8}`}
-          subtext="Zero Cloud Credentials Required"
+          value={`${health?.connectedProvidersCount ?? providers.length} / ${health?.totalProvidersCount ?? providers.length}`}
+          subtext={health?.providerMode === 'live' ? 'Live provider mode' : 'Mock mode: no cloud credentials'}
           icon={<Icons.Integrations size={16} />}
           accent="var(--color-primary)"
         />
         <StatTile
           label="Data Freshness Lag"
-          value={`${health?.dataFreshnessLagSeconds || 120}s`}
-          subtext="Near Real-Time Polling Engine"
+          value={formatLag(health?.dataFreshnessLagSeconds)}
+          subtext="Since the most recent sync"
           icon={<Icons.Refresh size={16} />}
           accent="var(--accent-amber)"
         />
         <StatTile
           label="Sync Success Rate"
-          value={`${syncSuccessRate}%`}
-          subtext="Zero Ingestion Failures"
+          value={syncSuccessText}
+          subtext="Completed vs failed sync jobs"
           icon={<Icons.Check size={16} />}
           accent="var(--accent-emerald)"
         />
         <StatTile
           label="Avg Ingestion Latency"
-          value={`${health?.averageLatencyMs || 34.2} ms`}
-          subtext="Sub-50ms Micro-Batches"
+          value={formatMs(health?.averageLatencyMs)}
+          subtext="Mean sync job duration"
           icon={<Icons.Observability size={16} />}
           accent="var(--accent-indigo)"
         />
@@ -396,16 +398,16 @@ export default function IntegrationsPage() {
           </div>
           <div className="panel-body" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-5)', flexWrap: 'wrap' }}>
             <RadialGauge
-              value={syncSuccessRate}
-              displayValue={`${syncSuccessRate}%`}
+              value={syncSuccessRate ?? 0}
+              displayValue={syncSuccessText}
               label="Success Rate"
-              color={syncSuccessRate >= 99 ? 'var(--accent-emerald)' : 'var(--accent-amber)'}
+              color={(syncSuccessRate ?? 0) >= 99 ? 'var(--accent-emerald)' : 'var(--accent-amber)'}
               size={132}
             />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
               <span><strong>{health?.connectedProvidersCount ?? providers.length}</strong> adapters streaming</span>
-              <span>Freshness lag <strong>{health?.dataFreshnessLagSeconds ?? 120}s</strong></span>
-              <span>Avg latency <strong>{health?.averageLatencyMs ?? 34.2}ms</strong></span>
+              <span>Freshness lag <strong>{formatLag(health?.dataFreshnessLagSeconds)}</strong></span>
+              <span>Avg latency <strong>{formatMs(health?.averageLatencyMs)}</strong></span>
             </div>
           </div>
         </section>
@@ -414,7 +416,7 @@ export default function IntegrationsPage() {
           <div className="panel-header">
             <div>
               <h3 className="panel-title">Ingestion Latency by Adapter</h3>
-              <p className="panel-subtitle">Round-trip milliseconds per provider</p>
+              <p className="panel-subtitle">Mean sync job duration per provider</p>
             </div>
           </div>
           <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
@@ -425,10 +427,10 @@ export default function IntegrationsPage() {
                 <HorizontalBarGauge
                   key={p.providerKey}
                   label={p.displayName}
-                  value={p.latencyMs}
+                  value={p.latencyMs ?? 0}
                   maxValue={maxLatency}
-                  displayValue={`${p.latencyMs}ms`}
-                  color={p.latencyMs > 100 ? 'var(--accent-amber)' : 'var(--color-primary)'}
+                  displayValue={formatMs(p.latencyMs)}
+                  color={(p.latencyMs ?? 0) > 60000 ? 'var(--accent-amber)' : 'var(--color-primary)'}
                 />
               ))
             )}
@@ -561,7 +563,7 @@ export default function IntegrationsPage() {
 
                     <td>
                       <span style={{ fontSize: 'var(--font-size-xs)', fontFamily: 'monospace', fontWeight: 600 }}>
-                        {p.latencyMs}ms
+                        {formatMs(p.latencyMs)}
                       </span>
                     </td>
 

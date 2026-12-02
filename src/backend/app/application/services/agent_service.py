@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from sqlalchemy.orm import Session
 
-from app.persistence.models import AgentModel, AgentShareModel, AgentOwnerModel, AuditEventModel
+from app.persistence.models import AgentModel, AgentShareModel, AgentOwnerModel, AuditEventModel, ConversationModel, ChatMessageModel
+from app.application.metrics import failure_rate_pct, mean
 from app.persistence.repositories import AgentRepository, UserRepository, RbacRepository, AuditRepository
 from app.application.services.authorization_service import AuthorizationService
 from app.application.dtos import (
@@ -30,10 +31,23 @@ class AgentService:
         creator = agent.created_by_user
         dept = creator.department if creator and creator.department else (primary_owner.user.department if primary_owner and primary_owner.user and primary_owner.user.department else None)
 
-        error_rate = 0.0 if agent.publication_status == PublicationStatus.Archived.value else (
-            4.8 if "Compliance" in agent.display_name else (1.2 if "Support" in agent.display_name else 0.8)
-        )
-        health = "Healthy" if error_rate <= 2.0 else ("Degraded" if error_rate <= 5.0 else "Critical")
+        # Usage, failure rate and latency come from the conversation store.
+        convs = self.db.query(ConversationModel).filter(ConversationModel.agent_id == agent.id).all()
+        conv_count = len(convs)
+        user_count = len({c.user_id for c in convs if c.user_id})
+        message_count = sum(c.message_count for c in convs)
+        error_rate = failure_rate_pct(convs)
+        latencies = [
+            m.latency_ms
+            for m in self.db.query(ChatMessageModel)
+            .filter(ChatMessageModel.conversation_id.in_([c.id for c in convs]), ChatMessageModel.sender_type == "Agent")
+            .all()
+            if m.latency_ms is not None
+        ] if convs else []
+        if agent.publication_status == PublicationStatus.Archived.value or not convs:
+            health = "Healthy"
+        else:
+            health = "Healthy" if error_rate <= 2.0 else ("Degraded" if error_rate <= 5.0 else "Critical")
 
         return AgentSummaryDto(
             id=agent.id,
@@ -60,12 +74,12 @@ class AgentService:
             last_modified_at_utc=agent.last_modified_at_utc,
             last_synced_at_utc=agent.last_synced_at_utc,
             last_activity_at_utc=agent.last_modified_at_utc,
-            active_users_count=142 if "Support" in agent.display_name else 38,
-            total_conversations_count=1280 if "Support" in agent.display_name else 412,
-            total_messages_count=6400 if "Support" in agent.display_name else 1850,
+            active_users_count=user_count,
+            total_conversations_count=conv_count,
+            total_messages_count=message_count,
             health_status=health,
             error_rate_percentage=error_rate,
-            average_latency_ms=750.0 if "Support" in agent.display_name else 820.0
+            average_latency_ms=mean(latencies)
         )
 
     def get_agents_paged(self, filters: AgentFilterParams, pagination: PaginationParams, actor_user_id: Optional[str] = None) -> PagedResult:

@@ -15,20 +15,7 @@ def get_analytics_overview(db: Session = Depends(get_db)):
 
 @router.get("/observability/kpis")
 def get_observability_kpis(db: Session = Depends(get_db)):
-    service = AnalyticsService(db)
-    ov = service.get_overview()
-    return {
-        "totalAgents": 12,
-        "publishedAgents": ov.active_agents_count,
-        "activeSessions24h": ov.total_conversations_count,
-        "uniqueUsers24h": ov.active_users_count,
-        "p95LatencyMs": 980.0,
-        "errorRatePercentage": 1.4,
-        "activeSharesCount": 28,
-        "totalTokens24h": ov.total_tokens_consumed,
-        "estimatedSpendUsd": ov.total_token_spend_usd,
-        "dataFreshnessLagSeconds": 184
-    }
+    return AnalyticsService(db).get_ecosystem_kpis()
 
 @router.get("/analytics/agents/{id}")
 def get_agent_analytics(id: str, db: Session = Depends(get_db)):
