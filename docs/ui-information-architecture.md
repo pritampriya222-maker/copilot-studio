@@ -2,38 +2,23 @@
 
 ## 1. Usability Principles & Navigation Hierarchy
 
-Enterprise dashboards often fail by presenting dozens of unorganized flat menu items. To deliver a fast, professional, and accessible user experience, navigation is structured into **logical operational domains** with contextual role-based filtering:
+Navigation is defined once in `src/frontend/src/lib/nav.ts` and drives three surfaces. Routes are unchanged; sections only group them.
 
-```mermaid
-graph TD
-    Root[Enterprise Shell / App Router] --> NavTop[Top Header: Tenant, Global Search, Persona Switcher]
-    Root --> NavSide[Primary Sidebar Navigation]
+| Section | Pages (tabs) |
+| :--- | :--- |
+| Overview | Executive Dashboard (`/dashboard`) |
+| Agents | Agent Inventory (`/agents`, `/agents/[id]`) |
+| Observability | Telemetry & Health (`/observability`), Conversations (`/conversations`), Diagnostics & Errors (`/diagnostics`), Usage Analytics (`/analytics`) |
+| Access & Audit | Access & Sharing (`/access`), Audit Trail (`/audit`) |
+| Directory | Overview (`/directory`), Users (`/users`), Groups (`/groups`) |
+| Settings | Administration (`/admin`), Integrations (`/admin/integrations`), Connectors & Sync (`/settings/connectors`) |
 
-    subgraph SideNavGroupings["Sidebar Navigation Structure"]
-        Sec_Core["1. ECOSYSTEM"]
-        Sec_Agent["2. AGENT GOVERNANCE"]
-        Sec_Obs["3. OBSERVABILITY & FORENSICS"]
-        Sec_Gov["4. SECURITY & AUDIT"]
-        Sec_Dir["5. DIRECTORY"]
-        Sec_Admin["6. PLATFORM SETTINGS"]
-    end
+- **Sidebar:** one entry per section (the number badge is the page count), collapsible to an icon rail; the preference persists in `localStorage`.
+- **Section tabs:** `SectionTabs` renders the sibling pages of the current section above the page content.
+- **Command palette:** Ctrl/Cmd+K, or `/` outside a field, opens a keyboard-driven palette (arrows, Enter, Esc) that searches every page and the agent inventory, with a fallback to the agent search page.
+- **Filters in the URL:** the time range on Usage Analytics and Telemetry & Health is mirrored to `?range=` (`useUrlParam`), so it survives reloads and can be shared. A single global filter bar is deferred until the backend accepts one filter contract across pages (the two pages currently offer different range sets).
 
-    Sec_Core --> Page_Dash["Executive Dashboard (/dashboard)"]
-    Sec_Agent --> Page_Agents["Agent Inventory (/agents)"]
-    
-    Sec_Obs --> Page_Convs["Conversations & Transcripts (/conversations)"]
-    Sec_Obs --> Page_Health["Diagnostics & Errors (/diagnostics)"]
-    Sec_Obs --> Page_Analytics["Model & Usage Analytics (/analytics)"]
-
-    Sec_Gov --> Page_Shares["Access & Sharing Matrix (/access)"]
-    Sec_Gov --> Page_Audit["Audit Trail (/audit)"]
-
-    Sec_Dir --> Page_Users["Users & Departments (/directory/users)"]
-    Sec_Dir --> Page_Groups["Entra Groups (/directory/groups)"]
-
-    Sec_Admin --> Page_RBAC["Platform RBAC (/admin/roles)"]
-    Sec_Admin --> Page_Sync["Connectors & Sync Status (/settings/connectors)"]
-```
+> Backend authorization remains authoritative. Navigation structure and palette results are conveniences, not access control.
 
 ---
 
@@ -42,8 +27,9 @@ graph TD
 ### 2.1 Executive Dashboard (`/dashboard`)
 - **Purpose:** Answers "What is the health and adoption state of our agent ecosystem right now?"
 - **Key Modules:**
-  - Fleet Summary Ribbon: Total Agents, Published Agents, Active Sessions (24h), P95 Latency (ms), Error Rate (%), Active Shares.
-  - 30-Day Activity & Failure Trend Chart.
+  - Needs Attention strip (data-derived, deep-linked).
+  - Hero KPIs (Sessions, Failure Rate, P95 Latency, Unique Users) with real period deltas, threshold status and sparklines; secondary row: Agents, Active Shares, Est. AI Spend. See `observability.md` section 4.
+  - Combined Sessions and Failure Rate chart (shared x-axis, dual y-axis, cursor tooltip).
   - High-Volume / High-Error Agents Leaderboard.
   - Recent Governance & Security Activity Feed.
   - Quick Filter by Department & Environment.

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { PersonaSwitcher } from './PersonaSwitcher';
-import { Icons } from './icons';
+import { CommandPalette } from './CommandPalette';
 
 interface TopBarProps {
   title?: string;
@@ -28,60 +28,7 @@ export const TopBar: React.FC<TopBarProps> = ({ title, breadcrumbs }) => {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-        {/* Global Search Input */}
-        <div style={{ position: 'relative' }}>
-          <input
-            type="text"
-            placeholder="Search agents, sessions, errors (Press / or Ctrl+K)..."
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                window.location.href = `/agents?search=${encodeURIComponent(e.currentTarget.value.trim())}`;
-              }
-            }}
-            style={{
-              padding: '6px 36px 6px 32px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--color-border-default)',
-              backgroundColor: 'var(--color-bg-canvas)',
-              fontSize: 'var(--font-size-xs)',
-              width: 320,
-              outline: 'none',
-              transition: 'all 0.15s ease',
-            }}
-          />
-          <span
-            style={{
-              position: 'absolute',
-              left: 10,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--color-text-muted)',
-              display: 'flex',
-              alignItems: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-            <Icons.Search size={14} />
-          </span>
-          <kbd
-            style={{
-              position: 'absolute',
-              right: 8,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              padding: '1px 5px',
-              fontSize: '10px',
-              color: 'var(--color-text-muted)',
-              backgroundColor: 'var(--color-bg-inset)',
-              border: '1px solid var(--color-border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              fontFamily: 'var(--font-family-mono)',
-              pointerEvents: 'none',
-            }}
-          >
-            ⌘K
-          </kbd>
-        </div>
+        <CommandPalette />
 
         {/* Persona Switcher */}
         <PersonaSwitcher />
