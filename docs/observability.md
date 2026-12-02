@@ -179,3 +179,29 @@ The platform integrates through explicit provider interfaces (`ITelemetryProvide
 | **Power Platform API / Connectors** | Management Webhooks / Activity Logs | `TOOL_INVOKED` (Flow executions) | `UNRESOLVED UNTIL VERIFIED` | Flow run history API requires per-flow permissions; schema differs between standard connectors and custom connectors. |
 | **Microsoft 365 Audit Log (Purview)** | Office 365 Management API | `SECURITY_EVENT`, `AuditEvent` | `UNRESOLVED UNTIL VERIFIED` | Ingestion delay between user action and Purview log availability ranges from 15 minutes to 24 hours. |
 
+
+---
+
+## 4. Dashboard KPI Contract (Frontend)
+
+The executive dashboard (`/dashboard`) renders each hero KPI with a value, a **period-over-period delta**, a **threshold status** and a trend sparkline.
+
+- **Deltas are never literals.** `src/frontend/src/lib/metrics.ts#periodDelta` compares the last 7 points of the analytics time series against the 7 before them (sum for volumes, mean for rates and latency). When fewer than 14 points exist, no delta is shown rather than an invented one. A backend-supplied `{value, previous, series[]}` contract can replace this later without changing the UI.
+- **Thresholds** (`THRESHOLDS` in `metrics.ts`; move to configuration when per-tenant tuning is needed):
+
+| Metric | Watch | Breach |
+| :--- | :--- | :--- |
+| Failure rate | >= 2% | >= 5% |
+| P95 latency | >= 2000 ms | >= 3000 ms |
+
+- **Colour carries meaning only.** Green, amber and red are used for status and for the direction of a delta (whether the change is good or bad for that metric). Neutral data uses the primary hue.
+- **Attention strip** items are derived from data (restricted agents with active shares, degraded or critical agents, failure rate over threshold, stale sync) and each deep-links to its filtered page.
+- **Charts** use Recharts, wrapped in `src/frontend/src/components/charts/`. Pages must not import Recharts directly.
+
+### 4.1 Shared chart and tile primitives
+
+- `components/TelemetryCharts.tsx` (`SparklineAreaChart`, `BarSeriesChart`, `DonutChart`, `HorizontalBarGauge`, `RadialGauge`) is implemented on Recharts with the shared theme (axes, cursor tooltips, value and percentage legends). Props are stable, so all pages share one look.
+- `components/charts/ActivityFailureChart` is the preferred chart for traffic against failures (dashboard, analytics).
+- `StatTile` and `KpiCard` share the same flat style. Use `KpiCard` where a trend, threshold status or link is available.
+- **No invented values.** Pages must show an empty state or "·" when data is missing, never a plausible fallback number or series.
+- Unordered categories use `chartTheme.categorical` (colour-blind-safe), not index-based accent colours.

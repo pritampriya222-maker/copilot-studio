@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import '../styles/globals.css';
 import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
+import { SectionTabs } from '../components/SectionTabs';
 
 export const metadata: Metadata = {
   title: 'Enterprise Agent Governance & Observability Platform',
@@ -21,6 +22,7 @@ export default function RootLayout({
           <div className="app-main">
             <TopBar />
             <main className="app-content">
+              <SectionTabs />
               {children}
             </main>
           </div>

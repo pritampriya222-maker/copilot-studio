@@ -7,7 +7,9 @@ import { StatTile } from '../../components/StatTile';
 import { Modal } from '../../components/Modal';
 import { Icons } from '../../components/icons';
 import { SparklineAreaChart, DonutChart, HorizontalBarGauge } from '../../components/TelemetryCharts';
+import { chartTheme } from '../../components/charts/chart-theme';
 import { apiClient } from '../../lib/api-client';
+import { useUrlParam } from '../../lib/use-url-param';
 import {
   ObservabilityDashboard,
   TelemetryEvent,
@@ -18,7 +20,7 @@ export default function ObservabilityPage() {
   const [activeTab, setActiveTab] = useState<
     'overview' | 'performance' | 'errors' | 'latency' | 'models' | 'tools' | 'infrastructure'
   >('overview');
-  const [timeRange, setTimeRange] = useState<string>('24h');
+  const [timeRange, setTimeRange] = useUrlParam<string>('range', '24h', ['1h', '6h', '24h', '7d', '30d']);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [dashboard, setDashboard] = useState<ObservabilityDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -295,14 +297,12 @@ export default function ObservabilityPage() {
             <StatTile
               label="Request Volume"
               value={(dashboard?.requestVolume ?? (dashboard as any)?.kpis?.totalEvents ?? 0).toLocaleString()}
-              delta="+8.4% vs last period"
-              isPositive={true}
               icon={<Icons.Observability size={16} />}
               accent="var(--color-primary)"
             />
             <StatTile
               label="Success Rate"
-              value={`${(dashboard?.successRatePercentage ?? 98.6).toFixed(1)}%`}
+              value={dashboard?.successRatePercentage != null ? `${dashboard.successRatePercentage.toFixed(1)}%` : '·'}
               subtext="SLA target 99.0%"
               icon={<Icons.Check size={16} />}
               accent="var(--accent-emerald)"
@@ -367,17 +367,10 @@ export default function ObservabilityPage() {
                   ((dashboard as any)?.latencyTrend?.length > 0
                     ? (dashboard as any).latencyTrend.map((pt: any) => ({
                         label: new Date(pt.timestampUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                        value: pt.p95Ms ?? pt.p50Ms ?? 420,
+                        value: pt.p95Ms ?? pt.p50Ms ?? 0,
                         isAlert: (pt.p95Ms ?? 0) > 1000,
                       }))
-                    : [
-                        { label: '08:00', value: 780 },
-                        { label: '10:00', value: 920 },
-                        { label: '12:00', value: 850 },
-                        { label: '14:00', value: 980 },
-                        { label: '16:00', value: 890 },
-                        { label: '18:00', value: 940 },
-                      ])
+                    : [])
                 }
               />
             </div>
@@ -408,7 +401,7 @@ export default function ObservabilityPage() {
                 segments={(dashboard?.topModels || []).map((m, idx) => ({
                   label: m.modelName,
                   value: m.totalTokensUsed,
-                  color: idx === 0 ? 'var(--color-primary)' : idx === 1 ? '#8b5cf6' : '#10b981',
+                  color: chartTheme.categorical[idx % chartTheme.categorical.length],
                 }))}
               />
             </div>

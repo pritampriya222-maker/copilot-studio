@@ -7,15 +7,18 @@ import { StatTile } from '../../components/StatTile';
 import { TimeRangeSelector, TimeRangeValue } from '../../components/TimeRangeSelector';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Icons } from '../../components/icons';
-import { SparklineAreaChart, DonutChart } from '../../components/TelemetryCharts';
+import { DonutChart } from '../../components/TelemetryCharts';
+import { ActivityFailureChart } from '../../components/charts/ActivityFailureChart';
+import { chartTheme } from '../../components/charts/chart-theme';
 import { apiClient } from '../../lib/api-client';
+import { useUrlParam } from '../../lib/use-url-param';
 import { AnalyticsOverview } from '../../types';
 import styles from './analytics.module.css';
 
 type AnalyticsTab = 'overview' | 'agents' | 'users' | 'models' | 'tools' | 'errors';
 
 export default function AnalyticsPage() {
-  const [timeRange, setTimeRange] = useState<TimeRangeValue>('30d');
+  const [timeRange, setTimeRange] = useUrlParam<TimeRangeValue>('range', '30d', ['1h', '24h', '7d', '30d', '90d', 'all', 'custom']);
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('overview');
   const [data, setData] = useState<AnalyticsOverview | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -190,9 +193,9 @@ export default function AnalyticsPage() {
                 />
                 <StatTile
                   label="Success Rate"
-                  value={`${data.successRatePercentage ?? 98.6}%`}
-                  isPositive={(data.successRatePercentage ?? 98.6) >= 90}
-                  delta={(data.successRatePercentage ?? 98.6) >= 90 ? 'Healthy' : 'Attention'}
+                  value={data.successRatePercentage != null ? `${data.successRatePercentage}%` : '·'}
+                  isPositive={(data.successRatePercentage ?? 100) >= 90}
+                  delta={data.successRatePercentage == null ? undefined : data.successRatePercentage >= 90 ? 'Healthy' : 'Attention'}
                   subtext="Resolved / completed turns"
                   icon={<Icons.Check size={16} />}
                   accent="var(--accent-emerald)"
@@ -225,19 +228,17 @@ export default function AnalyticsPage() {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                    <SparklineAreaChart
-                      title="AnalyticsActivity"
-                      height={160}
-                      color="var(--color-primary)"
-                      unit=" sessions"
+                    <ActivityFailureChart
+                      height={220}
                       data={(agentAnalytics?.activityOverTime || []).slice(-14).map((pt) => ({
                         label: pt.label,
-                        value: pt.sessionsCount,
-                        isAlert: pt.errorCount > 0,
+                        sessions: pt.sessionsCount,
+                        errors: pt.errorCount,
+                        errorRatePct: pt.sessionsCount ? (pt.errorCount / pt.sessionsCount) * 100 : 0,
                       }))}
                     />
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
-                      <span>Hover points for daily session volume (Amber = error turns)</span>
+                      <span>Sessions (left axis) against failure rate (right axis)</span>
                       <Link href="/conversations" className={styles.drillLink}>
                         Inspect conversations queue →
                       </Link>
@@ -261,7 +262,7 @@ export default function AnalyticsPage() {
                     segments={(agentAnalytics?.usageByDepartment || []).map((dept, idx) => ({
                       label: dept.department,
                       value: dept.sessionsCount,
-                      color: idx === 0 ? 'var(--color-primary)' : idx === 1 ? '#8b5cf6' : idx === 2 ? '#10b981' : '#f59e0b',
+                      color: chartTheme.categorical[idx % chartTheme.categorical.length],
                     }))}
                   />
                 </div>
@@ -353,9 +354,9 @@ export default function AnalyticsPage() {
                 />
                 <StatTile
                   label="Overall Success Rate"
-                  value={`${agentAnalytics?.overallSuccessRatePercentage ?? 98.6}%`}
-                  isPositive={(agentAnalytics?.overallSuccessRatePercentage ?? 98.6) >= 90}
-                  subtext={`Failure rate: ${agentAnalytics?.overallFailureRatePercentage ?? 1.4}%`}
+                  value={agentAnalytics?.overallSuccessRatePercentage != null ? `${agentAnalytics.overallSuccessRatePercentage}%` : '·'}
+                  isPositive={(agentAnalytics?.overallSuccessRatePercentage ?? 100) >= 90}
+                  subtext={agentAnalytics?.overallFailureRatePercentage != null ? `Failure rate: ${agentAnalytics.overallFailureRatePercentage}%` : undefined}
                   icon={<Icons.Check size={16} />}
                   accent="var(--accent-emerald)"
                 />
@@ -660,8 +661,8 @@ export default function AnalyticsPage() {
                 />
                 <StatTile
                   label="Success Rate"
-                  value={`${toolAnalytics?.overallSuccessRatePercentage ?? 98.8}%`}
-                  isPositive={(toolAnalytics?.overallSuccessRatePercentage ?? 98.8) >= 95}
+                  value={toolAnalytics?.overallSuccessRatePercentage != null ? `${toolAnalytics.overallSuccessRatePercentage}%` : '·'}
+                  isPositive={(toolAnalytics?.overallSuccessRatePercentage ?? 100) >= 95}
                   subtext="Execution success ratio"
                   icon={<Icons.Check size={16} />}
                   accent="var(--accent-emerald)"
